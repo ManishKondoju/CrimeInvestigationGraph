@@ -1,0 +1,67 @@
+# Pulls newly published Chicago crimes into the graph.
+#
+# Deliberately NOT load_hybrid_data.py: that seeder calls clear_all() and
+# rebuilds everything, re-rolling every synthetic person, gang and MO and
+# changing every node id. refresh_crimes.py is strictly additive and
+# idempotent - it MERGEs on Chicago's own crime id, so a repeated run
+# updates in place instead of duplicating.
+#
+# It also respects a ceiling (MAX_TOTAL_CRIMES). Chicago publishes ~600
+# incidents a day; without a cap this job would add ~220k crimes a year,
+# past Aura Free's node limit and far past the point where 80 synthetic
+# suspects still make the association graph meaningful.
+
+name: Refresh Chicago Crimes
+
+on:
+  schedule:
+    # Weekly, Monday 09:23 UTC. Off the hour: the top of the hour is the
+    # most contended slot on GitHub's scheduler and the most likely to be
+    # delayed or dropped.
+    - cron: '23 9 * * 1'
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: 'Max crimes to fetch this run'
+        required: false
+        default: '400'
+      dry_run:
+        description: 'Report only, write nothing'
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: refresh-crimes
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Refresh crimes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install --quiet neo4j==5.18.0 requests==2.31.0 python-dotenv==1.0.1
+
+      - name: Refresh
+        env:
+          NEO4J_URI: ${{ secrets.NEO4J_URI }}
+          NEO4J_USER: ${{ secrets.NEO4J_USER }}
+          NEO4J_PASSWORD: ${{ secrets.NEO4J_PASSWORD }}
+        run: |
+          if [ -z "$NEO4J_URI" ] || [ -z "$NEO4J_PASSWORD" ]; then
+            echo "::error::Missing Neo4j secrets. Add them under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          python refresh_crimes.py \
+            --limit "${{ github.event.inputs.limit || 400 }}" \
+            ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}
