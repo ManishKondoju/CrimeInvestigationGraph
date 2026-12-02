@@ -626,6 +626,16 @@ print(f"  ✅ Created {len(weapons)} weapons")
 print("  🚗 Creating vehicles (synthetic)...")
 vehicles = []
 
+
+# Real make/model pairings. Keep these as tuples so a vehicle can never be
+# assigned a model its manufacturer does not make.
+VEHICLE_MODELS = [
+    ("Toyota", "Camry"),
+    ("Honda", "Civic"),
+    ("Ford", "F-150"),
+    ("Chevrolet", "Malibu"),
+]
+
 for i in range(50):
     vehicle_id = f"V{i:03d}"
     db.query("""
@@ -636,8 +646,11 @@ for i in range(50):
         })
     """, {
         "id": vehicle_id,
-        "make": random.choice(['Toyota', 'Honda', 'Ford', 'Chevrolet']),
-        "model": random.choice(['Camry', 'Civic', 'F-150', 'Malibu']),
+        # Pick the pair together. Choosing make and model independently
+        # produced every combination of the two lists - "Chevrolet Camry",
+        # "Honda Malibu", "Toyota F-150" - none of which are real vehicles.
+        # Weapons above already do this correctly (see weapon_types).
+        **dict(zip(("make", "model"), random.choice(VEHICLE_MODELS))),
         "year": random.randint(2010, 2024),
         "color": random.choice(['Black', 'White', 'Silver', 'Blue']),
         "plate": f"{''.join(random.choices('ABCDEFGHIJKLMNOPQRSTUVWXYZ', k=3))}-{random.randint(1000, 9999)}",
