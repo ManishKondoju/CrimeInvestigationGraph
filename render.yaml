@@ -15,7 +15,11 @@ services:
     runtime: python
     plan: free
     region: ohio
-    branch: feature/fastapi-nextjs-rebuild
+    # Track main. This pointed at the rebuild branch, which was right while
+    # that work was in flight and a trap afterwards: main kept moving, the
+    # branch did not, and production silently served two-month-old code while
+    # every fix landed on a branch Render never looked at.
+    branch: main
     buildCommand: pip install -r backend/requirements.txt
     # --app-dir puts backend/ on sys.path for `app.*`; deps.py adds the repo
     # root for the shared modules. Single worker: the Neo4j driver and the
